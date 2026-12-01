@@ -771,7 +771,13 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
     run translated 36,000 sentences (32,283 first glosses), Azure closed
     the month at 2,405,563 counted characters, one batch of 100 failed on a
     Gemini 503 with nothing spent, and 161,332 sentences are still
-    untrusted, about four more months.
+    untrusted, about four more months. The deck was rebuilt the same day
+    (mine, cards, export; version f073a62460bb): 79,583 cards, about 3,700
+    more, and 3 sentences still wanted. In ranks 1 to 2000 only the
+    losgehen card that replaced the excluded one was unread; Gemini and
+    Claude read it, no findings (round 20261201). The new cards are below
+    rank 2000, which no reviewer has read yet. `review_deck.py gemini`
+    needed a new default model: agy had dropped "gemini-4-argon-high".
 
   The `still untrusted` figure differs between runs of one month: a run
   with budget filters unusable sentences out first (193,587 on 11-01), a
