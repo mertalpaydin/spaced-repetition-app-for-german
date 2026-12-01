@@ -558,8 +558,9 @@ def main(argv: list[str] | None = None) -> int:
     # and an empty response, which the runner reports as "no findings file".
     # A whole review round therefore looks like three empty batches rather
     # than a configuration error. If that happens again, run `agy models`:
-    # the id has changed, not the quota.
-    g.add_argument("--model", default="gemini-4-argon-high")
+    # the id has changed, not the quota. It did again by 2026-12-01: the
+    # "gemini-4-argon" models were gone and neon took their place.
+    g.add_argument("--model", default="gemini-4-neon-high")
     g.add_argument("--timeout", default="15m")
     g.add_argument("--workers", type=int, default=3)
     a = sub.add_parser("apply")
