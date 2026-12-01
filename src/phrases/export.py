@@ -13,6 +13,8 @@ from pydantic import BaseModel
 
 from src.atomic_write import write_text_atomic
 from src.contracts import (
+    AdjectiveCard,
+    AdjectivesIndex,
     DeckManifest,
     DeckShard,
     PhraseCard,
@@ -24,6 +26,7 @@ from src.contracts import (
     VerbCard,
     VerbsIndex,
 )
+from src.phrases.adjective_forms import adjectives_version
 from src.phrases.unit_glosses import german_leak
 from src.phrases.verb_forms import verbs_version
 
@@ -32,6 +35,8 @@ DEFAULT_SCHEMA_PATH = Path("data/fixtures/schemas/phrase_deck.schema.json")
 DEFAULT_RESERVE_DIR = DEFAULT_DECK_DIR / "reserve"
 #: The verb drill's file, beside the deck (owner, 2026-11-04).
 VERBS_FILE = "verbs.json"
+#: The adjective drill's (owner, 2026-12-01).
+ADJECTIVES_FILE = "adjectives.json"
 
 
 def _dump(model: BaseModel) -> str:
@@ -59,6 +64,7 @@ def export_deck(
     corpus: dict[str, int] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     verbs: list[VerbCard] | None = None,
+    adjectives: list[AdjectiveCard] | None = None,
 ) -> DeckManifest:
     units = sorted(units, key=lambda u: u.rank)
     verbs_fields: dict[str, Any] = {}
@@ -68,6 +74,13 @@ def export_deck(
             "verbs_file": VERBS_FILE,
             "verbs_version": verbs_version(verbs),
             "verb_count": len(verbs),
+        }
+    if adjectives:
+        write_text_atomic(out_dir / ADJECTIVES_FILE, _dump(AdjectivesIndex(adjectives=adjectives)))
+        verbs_fields |= {
+            "adjectives_file": ADJECTIVES_FILE,
+            "adjectives_version": adjectives_version(adjectives),
+            "adjective_count": len(adjectives),
         }
     cards_by_unit: dict[str, list[PhraseCard]] = defaultdict(list)
     for card in sorted(cards, key=lambda c: c.card_id):
@@ -213,6 +226,7 @@ def deck_schema() -> dict[str, Any]:
         "reserve_index": ReserveIndex.model_json_schema(),
         "reserve_shard": ReserveShard.model_json_schema(),
         "verbs": VerbsIndex.model_json_schema(),
+        "adjectives": AdjectivesIndex.model_json_schema(),
     }
 
 
@@ -261,4 +275,22 @@ def check_deck(deck_dir: Path = DEFAULT_DECK_DIR) -> list[str]:
             problems.append("verb ids must be unique and start with pf:")
         if set(ids) & unit_ids:
             problems.append("a verb id collides with a deck unit id")
+    if manifest.adjectives_file:
+        try:
+            adjectives = AdjectivesIndex.model_validate_json(
+                (deck_dir / manifest.adjectives_file).read_text("utf-8")
+            ).adjectives
+        except (OSError, ValueError) as exc:
+            return [*problems, f"adjectives do not load: {exc}"]
+        if manifest.adjective_count != len(adjectives):
+            problems.append(
+                f"manifest says {manifest.adjective_count} adjectives, found {len(adjectives)}"
+            )
+        if manifest.adjectives_version != adjectives_version(adjectives):
+            problems.append("manifest adjectives_version does not match the adjectives")
+        ids = [a.unit_id for a in adjectives]
+        if len(set(ids)) != len(ids) or not all(i.startswith("kp:") for i in ids):
+            problems.append("adjective ids must be unique and start with kp:")
+        if set(ids) & unit_ids:
+            problems.append("an adjective id collides with a deck unit id")
     return problems

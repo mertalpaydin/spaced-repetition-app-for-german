@@ -56,7 +56,7 @@ function vowelEdit(a, b) {
 // typo that changes a vowel is wrong: the vowel is what the drill tests for
 // a strong verb, and "kennte / gekennt", "fäng an" and "geliegen" passed as
 // typos (owner's log, 2026-11-10 to 11-16).
-function gradeForm(typed, accepted) {
+export function gradeForm(typed, accepted) {
   if (typed === null || typed === undefined) return "revealed";
   const t = tidy(typed);
   if (!t) return "wrong";

@@ -71,18 +71,32 @@ def entries_since_reset(entries: Iterable[LogEntry]) -> list[LogEntry]:
 #: The verb drill's units (owner, 2026-11-04) share the log under this
 #: prefix; see ``entries_for_mode``. ``src/phrases/verb_forms.py`` makes them.
 DRILL_PREFIX = "pf:"
+#: The adjective drill's (owner, 2026-12-01), from
+#: ``src/phrases/adjective_forms.py``.
+ADJECTIVE_PREFIX = "kp:"
+
+Mode = Literal["deck", "verbs", "adjectives"]
+#: Each drill's prefix; the deck is every unit with none of them.
+MODE_PREFIXES: dict[str, str] = {"verbs": DRILL_PREFIX, "adjectives": ADJECTIVE_PREFIX}
 
 
-def entries_for_mode(entries: Iterable[LogEntry], mode: Literal["deck", "verbs"]) -> list[LogEntry]:
-    """The entries one mode replays. Both modes write to one log, synced as
+def mode_of(unit_id: str) -> Mode:
+    for mode, prefix in MODE_PREFIXES.items():
+        if unit_id.startswith(prefix):
+            return mode  # type: ignore[return-value]
+    return "deck"
+
+
+def entries_for_mode(entries: Iterable[LogEntry], mode: Mode) -> list[LogEntry]:
+    """The entries one mode replays. The modes write to one log, synced as
     one, but each schedules on its own: replayed together, a verb review
     would spend the sentence deck's daily budget, count as one of its new
-    units and space its cards. A reset carries no unit and belongs to both.
+    units and space its cards. A reset carries no unit and belongs to all.
     The page does the same (``entriesForMode`` in ``web/lib/log.js``)."""
     out: list[LogEntry] = []
     for entry in entries:
         unit_id = getattr(entry, "unit_id", None)
-        if unit_id is None or unit_id.startswith(DRILL_PREFIX) == (mode == "verbs"):
+        if unit_id is None or mode_of(unit_id) == mode:
             out.append(entry)
     return out
 

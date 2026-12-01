@@ -1,4 +1,104 @@
 {
+  "adjectives": {
+    "$defs": {
+      "AdjectiveCard": {
+        "additionalProperties": false,
+        "description": "One adjective as the drill asks it: the positive and its English, then\nthe Komparativ and a Superlativ, \"am schnellsten\" or \"der schnellste\" by\nturns (owner, 2026-12-01). Every list holds the accepted answers, the\nusual one first.",
+        "properties": {
+          "adjective": {
+            "title": "Adjective",
+            "type": "string"
+          },
+          "attributive": {
+            "default": true,
+            "title": "Attributive",
+            "type": "boolean"
+          },
+          "gloss_en": {
+            "title": "Gloss En",
+            "type": "string"
+          },
+          "komparativ": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Komparativ",
+            "type": "array"
+          },
+          "pattern": {
+            "enum": [
+              "regular",
+              "umlaut",
+              "irregular"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "rank": {
+            "minimum": 1,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "source_unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Unit Id"
+          },
+          "superlativ": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Superlativ",
+            "type": "array"
+          },
+          "unit_id": {
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "adjective",
+          "gloss_en",
+          "rank",
+          "komparativ",
+          "superlativ",
+          "pattern"
+        ],
+        "title": "AdjectiveCard",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "adjectives": {
+        "items": {
+          "$ref": "#/$defs/AdjectiveCard"
+        },
+        "title": "Adjectives",
+        "type": "array"
+      },
+      "schema_version": {
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "adjectives"
+    ],
+    "title": "AdjectivesIndex",
+    "type": "object"
+  },
   "manifest": {
     "$defs": {
       "ShardInfo": {
@@ -48,6 +148,36 @@
     },
     "additionalProperties": false,
     "properties": {
+      "adjective_count": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Adjective Count",
+        "type": "integer"
+      },
+      "adjectives_file": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Adjectives File"
+      },
+      "adjectives_version": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Adjectives Version"
+      },
       "built_at": {
         "format": "date-time",
         "title": "Built At",

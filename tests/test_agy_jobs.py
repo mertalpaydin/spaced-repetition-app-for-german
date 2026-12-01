@@ -169,3 +169,21 @@ def test_verb_forms_record_accepts_a_good_row_and_says_why_it_refuses_others() -
         {**good, "en": "to get up (stand auf)"}, "aufstehen", True, unit, "m"
     )
     assert not leak.accepted and str(leak.reject_reason).startswith("gloss_leaks")
+
+
+def test_adjective_forms_record_accepts_a_good_row_and_says_why_it_refuses_others() -> None:
+    good = {"id": "alt", "en": "old", "komparativ": ["älter"], "superlativ": ["ältesten"],
+            "skip": False}  # fmt: skip
+    record = agy_jobs.adjective_forms_record(good, "alt", None, "m")
+    assert record.accepted and record.komparativ == ["älter"] and record.gloss_en == "old"
+    # an "am" the agent wrote anyway is taken off
+    with_am = agy_jobs.adjective_forms_record(
+        {**good, "superlativ": ["am ältesten"]}, "alt", None, "m"
+    )
+    assert with_am.accepted and with_am.superlativ == ["ältesten"]
+    skipped = agy_jobs.adjective_forms_record({**good, "skip": True}, "alt", None, "m")
+    assert not skipped.accepted and skipped.reject_reason == "not_gradable"
+    plain = agy_jobs.adjective_forms_record({**good, "superlativ": ["altesten"]}, "alt", None, "m")
+    assert plain.reject_reason == "umlaut_mismatch"
+    leak = agy_jobs.adjective_forms_record({**good, "en": "old (älter)"}, "alt", None, "m")
+    assert not leak.accepted and str(leak.reject_reason).startswith("gloss_leaks")

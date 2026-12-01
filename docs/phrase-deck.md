@@ -214,6 +214,36 @@ are `pf:` ids in the same review log; each mode replays only its own entries
 budget. Its allowance is "Verben pro Tag" and "Neue Verben pro Tag" in the
 settings.
 
+## The adjective drill
+
+The page's "Adjektive" screen asks an adjective and its English and wants
+the Komparativ and a Superlativ, after "am" or after "der" by turns ("älter",
+"am ältesten" or "der älteste"); owner, 2026-12-01. The irregular ones come
+first (`FIRST` in `src/phrases/adjective_forms.py`: gut, viel, gern, groß,
+hoch, nah, bald, oft), then the deck's adjectives in rank order. One with no
+degrees ("tot", "deutsch", "wirklich") is left out. The adverbs bald, oft
+and gern are only ever asked after "am", since "der eheste" is no German.
+
+The forms live in `data/phrases/adjective_forms.jsonl` (committed, keyed by
+the adjective) and are drafted by agy:
+
+```
+uv run python scripts/agy_jobs.py adjective-forms             # only the adjectives not yet stored
+uv run python scripts/agy_jobs.py adjective-forms --limit 30  # a trial
+```
+
+Every row is checked by `src/phrases/adjective_forms.py` before it counts:
+one word each, a Komparativ in -er and a Superlativ in -sten built on the
+adjective, the same umlaut in both, and the irregular ones held to the forms
+in `IRREGULAR`. The job ends by listing the forms the real-word dictionary
+does not know; read those before an export.
+
+`--stage export` writes `web/data/deck/adjectives.json` and names it in the
+manifest with its own hash (`adjectives_version`), as for the verbs. The
+drill's units are `kp:` ids in the same review log, replayed apart from the
+deck and the verb drill (`entries_for_mode`), with their own allowance,
+"Adjektive pro Tag" and "Neue Adjektive pro Tag" (20 and 5).
+
 ## The reserve, and the page's add-a-word button
 
 `--stage reserve` mines and cards the words the deck's frequency floor keeps

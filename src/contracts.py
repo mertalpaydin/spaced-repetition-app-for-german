@@ -336,6 +336,10 @@ class DeckManifest(BaseModel):
     verbs_file: str | None = None
     verbs_version: str | None = None
     verb_count: int = Field(default=0, ge=0)
+    #: The Komparativ/Superlativ drill (owner, 2026-12-01), the same way.
+    adjectives_file: str | None = None
+    adjectives_version: str | None = None
+    adjective_count: int = Field(default=0, ge=0)
 
 
 #: What the drill asks for the Perfekt: the auxiliary, as the learner types it.
@@ -391,6 +395,66 @@ class VerbsIndex(BaseModel):
 
     schema_version: int = DECK_SCHEMA_VERSION
     verbs: list[VerbCard]
+
+
+class AdjectiveFormsRecord(BaseModel):
+    """One row of ``data/phrases/adjective_forms.jsonl``: the Komparativ and
+    Superlativ of one adjective, or a rejection with why ("not_gradable" for
+    "tot" or "deutsch"). Drafted by agy, checked by
+    ``src/phrases/adjective_forms.py``; keyed by the positive form."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    adjective: str
+    #: The English shown before the answer, used when the deck unit has none.
+    gloss_en: str | None = None
+    #: The usual form first ("schneller"; "dunkler").
+    komparativ: list[str] = Field(default_factory=list)
+    #: The form after "am", without it ("schnellsten"). The attributive
+    #: form after an article drops its last letter ("schnellste").
+    superlativ: list[str] = Field(default_factory=list)
+    accepted: bool
+    reject_reason: str | None = None
+    model: str
+    generated_at: datetime
+
+
+#: How an adjective's degree forms are made: by the plain rule
+#: ("schnell, schneller, am schnellsten"), the rule with an umlaut ("alt,
+#: älter, am ältesten"), or neither ("gut, besser, am besten").
+AdjectivePattern = Literal["regular", "umlaut", "irregular"]
+
+
+class AdjectiveCard(BaseModel):
+    """One adjective as the drill asks it: the positive and its English, then
+    the Komparativ and a Superlativ, "am schnellsten" or "der schnellste" by
+    turns (owner, 2026-12-01). Every list holds the accepted answers, the
+    usual one first."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: "kp:" and the adjective's slug: its own FSRS unit, kept apart from the
+    #: deck's and the verb drill's in the review log by that prefix.
+    unit_id: str
+    adjective: str
+    gloss_en: str
+    #: The drill's order: the irregular ones first, then deck rank.
+    rank: int = Field(ge=1)
+    source_unit_id: str | None = None
+    komparativ: list[str] = Field(min_length=1)
+    #: After "am", without it.
+    superlativ: list[str] = Field(min_length=1)
+    pattern: AdjectivePattern
+    #: Whether the Superlativ may be asked after an article ("der
+    #: schnellste"); not for an adverb ("am ehesten", never "der eheste").
+    attributive: bool = True
+
+
+class AdjectivesIndex(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: int = DECK_SCHEMA_VERSION
+    adjectives: list[AdjectiveCard]
 
 
 class UnitsIndex(BaseModel):

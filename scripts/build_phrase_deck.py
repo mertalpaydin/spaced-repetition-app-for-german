@@ -48,6 +48,7 @@ from src.contracts import (
 )
 from src.lexicon.vocabulary import VocabularyStore, _load_frequency_ranks
 from src.llm.env import FreeLaneKeyMissingError, client_from_env, load_env_file
+from src.phrases import adjective_forms as adjective_forms_module
 from src.phrases import cards as cards_module
 from src.phrases import carrier_validation, verb_government
 from src.phrases import contexts as contexts_module
@@ -1244,13 +1245,23 @@ def stage_export(args: argparse.Namespace) -> int:
     if stats_path.exists():
         corpus = dict(json.loads(stats_path.read_text(encoding="utf-8")).get("by_source", {}))
     verbs = verb_forms_module.verb_cards(units, verb_forms_module.load_records(args.verb_forms))
+    adjectives = adjective_forms_module.adjective_cards(
+        units, adjective_forms_module.load_records(args.adjective_forms)
+    )
     manifest = export_deck(
-        units, cards, args.out, shard_size=args.shard_size, corpus=corpus, verbs=verbs
+        units,
+        cards,
+        args.out,
+        shard_size=args.shard_size,
+        corpus=corpus,
+        verbs=verbs,
+        adjectives=adjectives,
     )
     write_schema()
     _log(
         f"export: {manifest.unit_count:,} units, {manifest.card_count:,} cards, "
         f"{len(manifest.shards)} shards, {manifest.verb_count:,} verbs, "
+        f"{manifest.adjective_count:,} adjectives, "
         f"version {manifest.deck_version} -> {args.out}"
     )
     return 0
@@ -1289,6 +1300,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--contexts", type=Path, default=contexts_module.DEFAULT_CONTEXTS_PATH)
     parser.add_argument(
         "--verb-forms", type=Path, default=verb_forms_module.DEFAULT_VERB_FORMS_PATH
+    )
+    parser.add_argument(
+        "--adjective-forms",
+        type=Path,
+        default=adjective_forms_module.DEFAULT_ADJECTIVE_FORMS_PATH,
     )
     parser.add_argument("--out", type=Path, default=DEFAULT_DECK_DIR)
     parser.add_argument("--shard-size", type=int, default=200)

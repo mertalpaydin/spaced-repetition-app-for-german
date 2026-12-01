@@ -223,9 +223,18 @@ export function entriesSinceReset(entries) {
 // spaces its cards. A reset carries no unit and belongs to both. Matches
 // entries_for_mode in src/engine/review_log.py.
 export const DRILL_PREFIX = "pf:";
+// The adjective drill's (owner, 2026-12-01). The deck is every unit with
+// none of the drills' prefixes. Matches MODE_PREFIXES in review_log.py.
+export const ADJECTIVE_PREFIX = "kp:";
+const MODE_PREFIXES = { verbs: DRILL_PREFIX, adjectives: ADJECTIVE_PREFIX };
+
+export function modeOf(unitId) {
+  for (const [mode, prefix] of Object.entries(MODE_PREFIXES)) if (unitId.startsWith(prefix)) return mode;
+  return "deck";
+}
 
 export function entriesForMode(entries, mode) {
-  return entries.filter((e) => !e.unit_id || e.unit_id.startsWith(DRILL_PREFIX) === (mode === "verbs"));
+  return entries.filter((e) => !e.unit_id || modeOf(e.unit_id) === mode);
 }
 
 export function makeReset(entries, note, now) {

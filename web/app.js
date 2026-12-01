@@ -9,6 +9,7 @@ import { closeTo, deckWords, formHints, gradeCard, renderMarked, rivalTyped, uni
 import { isCloseEnough, letterDiff } from "./lib/letterdiff.js";
 import { deriveState, entriesForMode, entriesSinceReset, makeCorrection, makeIssue, makeMark, makeRequest, makeReset, makeReview, mergeEntries, parseJsonl, toJsonl } from "./lib/log.js";
 import { gradeVerb, loadVerbs, verbDeck } from "./lib/verbs.js";
+import { PATTERN_LABEL, adjectiveDeck, gradeAdjective, loadAdjectives, superlativeForm } from "./lib/adjectives.js";
 import { QuotaExhaustedError, callSummary, writeCards } from "./lib/gemini.js";
 import {
   DEFAULT_SETTINGS, LEECH_FAILS, POSTPONE_STEP, budgetSpentToday, computeStats, dueCounts, dueUnits, isPostponed, pickCard, practiceStep, pressMore,
@@ -45,6 +46,8 @@ function diffHtml(typed, expected) {
 // The verb drill's own daily allowance and new-verb cap; it schedules apart
 // from the sentence deck (see the verbs section below).
 const VERB_DEFAULTS = { verbCardsPerDay: 20, verbNewPerDay: 5 };
+// The adjective drill's, the same (owner, 2026-12-01).
+const ADJ_DEFAULTS = { adjCardsPerDay: 20, adjNewPerDay: 5 };
 // The page saves its whole settings object, so a default no screen edits
 // was stored with it and a changed default never arrived: relearnSpacing
 // went from 8 to 5 on 2026-11-08. The stored copy is dropped.
@@ -60,7 +63,7 @@ const SETTINGS_REVISION = 1;
 const migrated = (storedSettings.settingsRevision ?? 0) < SETTINGS_REVISION;
 if (migrated) Object.assign(storedSettings, PAGE_SETTINGS, { settingsRevision: SETTINGS_REVISION });
 const settings = {
-  ...DEFAULT_SETTINGS, ...VERB_DEFAULTS, ...PAGE_SETTINGS, token: "", gistId: "", autoSync: true, geminiKey: "", ...storedSettings,
+  ...DEFAULT_SETTINGS, ...VERB_DEFAULTS, ...ADJ_DEFAULTS, ...PAGE_SETTINGS, token: "", gistId: "", autoSync: true, geminiKey: "", ...storedSettings,
 };
 if (migrated) saveSettings(settings);
 // The deck as exported, and the deck the rest of the page sees: the second
@@ -89,6 +92,7 @@ let limitPanel = null;
 // neither is saved, so a new day or a reload starts without it.
 let aheadUntil = null;
 let verbAheadUntil = null;
+let adjAheadUntil = null;
 // A new app version has taken over; the page reloads at the next card.
 let reloadPending = false;
 
@@ -98,10 +102,15 @@ let reloadPending = false;
 // one of its new units and space its cards.
 let verbs = null;
 let verbState = null;
+// The adjective drill, the same way, with its own replay and allowance.
+let adjectives = null;
+let adjState = null;
+let adjExtra = 0;
 
 function refresh() {
   state = deriveState(entriesForMode(entries, "deck"), engine);
   verbState = deriveState(entriesForMode(entries, "verbs"), engine);
+  adjState = deriveState(entriesForMode(entries, "adjectives"), engine);
   if (baseDeck) deck = withAdded(baseDeck, state);
 }
 
@@ -249,6 +258,7 @@ function show(view) {
   document.querySelectorAll("nav button[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (view === "practice") loadCard();
   if (view === "verbs") loadVerb();
+  if (view === "adjectives") loadAdjective();
   if (view === "triage") loadTriage();
   if (view === "units") loadUnits();
   if (view === "stats") loadStats();
@@ -264,30 +274,40 @@ document.querySelectorAll("nav button[data-view]").forEach((b) => b.addEventList
 // charged for, the number the "Tagesziel erreicht" panel gives: counted
 // with every repeat it said 147/100 beside a panel saying 130 (owner,
 // 2026-11-17).
+// The queue the screen works on: one of the two drills on its own screen,
+// the sentence deck everywhere else. The target includes any blocks the
+// learner has asked for, so the counter and the panel agree about what the
+// day's allowance is.
+function currentQueue() {
+  if (currentView === "verbs" && verbs && verbState) {
+    return { mode: "verbs", d: verbs, s: verbState, ahead: verbAheadUntil, target: settings.verbCardsPerDay + verbExtra, label: "Verben " };
+  }
+  if (currentView === "adjectives" && adjectives && adjState) {
+    return { mode: "adjectives", d: adjectives, s: adjState, ahead: adjAheadUntil, target: settings.adjCardsPerDay + adjExtra, label: "Adjektive " };
+  }
+  return { mode: "deck", d: deck, s: state, ahead: aheadUntil, target: settings.cardsPerDay + grantedExtra, label: "" };
+}
+
+const MODE_NOUN = { deck: "Einheiten", verbs: "Verben", adjectives: "Adjektive" };
+
 function renderToday() {
   const t = now();
-  const drill = currentView === "verbs" && verbs && verbState;
-  const d = drill ? verbs : deck;
-  const s = drill ? verbState : state;
-  if (!d || !s) return;
-  const active = drill ? verbAheadUntil : aheadUntil;
-  const due = dueCounts(d, s, engine, t, active);
-  // The target includes any blocks the learner has asked for, so the counter
-  // and the panel agree about what the day's allowance is.
-  const target = drill ? settings.verbCardsPerDay + verbExtra : settings.cardsPerDay + grantedExtra;
-  $("today").textContent = `${drill ? "Verben " : ""}heute ${budgetSpentToday(s, t)}/${target}`
+  const q = currentQueue();
+  if (!q.d || !q.s) return;
+  const due = dueCounts(q.d, q.s, engine, t, q.ahead);
+  $("today").textContent = `${q.label}heute ${budgetSpentToday(q.s, t)}/${q.target}`
     + ` · fällig: jetzt ${due.now} · heute ${due.today} · morgen ${due.tomorrow}`;
   // Offered whenever more falls due today than is due now (owner,
   // 2026-11-17). Pressed, "jetzt" counts the whole day and the two agree.
   $("btn-ahead").hidden = due.today <= due.now;
-  noticeEmptyQueue(drill ? "verbs" : "deck", due, active !== null && active > new Date(t).getTime());
+  noticeEmptyQueue(q.mode, due, q.ahead !== null && q.ahead > new Date(t).getTime());
 }
 
 // A line under the header saying what just changed in the queue: the due
 // units are done, or "Heute fällige jetzt" brought the day's forward (owner,
 // 2026-11-17: a press showed nothing, and nothing marked the end of the due
 // units). It stays for the answer that caused it and the card after.
-const lastDueNow = { deck: null, verbs: null };
+const lastDueNow = { deck: null, verbs: null, adjectives: null };
 const noticed = new Set();
 let queueNote = null;   // { mode, text, cards }
 
@@ -297,7 +317,7 @@ function setQueueNote(mode, text) {
 }
 
 function paintQueueNote() {
-  const mode = currentView === "verbs" ? "verbs" : currentView === "practice" ? "deck" : null;
+  const mode = { verbs: "verbs", adjectives: "adjectives", practice: "deck" }[currentView] ?? null;
   const shown = queueNote !== null && queueNote.mode === mode;
   $("queue-note").hidden = !shown;
   if (shown) $("queue-note").textContent = queueNote.text;
@@ -320,7 +340,7 @@ function noticeEmptyQueue(mode, due, ahead) {
   const key = `${mode}|${new Date(now()).toDateString()}|${whole}`;
   if (noticed.has(key)) return;
   noticed.add(key);
-  const noun = mode === "verbs" ? "Verben" : "Einheiten";
+  const noun = MODE_NOUN[mode];
   setQueueNote(mode, whole
     ? `✓ Alle heute fälligen ${noun} sind erledigt.`
     : `✓ Alle jetzt fälligen ${noun} sind erledigt. Bis heute Abend werden noch ${due.today} fällig; „Heute fällige jetzt“ holt sie vor.`);
@@ -330,16 +350,19 @@ function noticeEmptyQueue(mode, due, ahead) {
 $("btn-ahead").addEventListener("click", () => {
   const t = new Date(now());
   const endOfToday = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).getTime() - 1;
-  const drill = currentView === "verbs" && verbs && verbState;
-  const mode = drill ? "verbs" : "deck";
-  const due = dueCounts(drill ? verbs : deck, drill ? verbState : state, engine, now());
-  if (drill) verbAheadUntil = endOfToday; else aheadUntil = endOfToday;
-  setQueueNote(mode, `${due.today - due.now} später heute fällige ${drill ? "Verben" : "Einheiten"} vorgezogen: jetzt sind ${due.today} fällig.`);
+  const q = currentQueue();
+  const due = dueCounts(q.d, q.s, engine, now());
+  if (q.mode === "verbs") verbAheadUntil = endOfToday;
+  else if (q.mode === "adjectives") adjAheadUntil = endOfToday;
+  else aheadUntil = endOfToday;
+  setQueueNote(q.mode, `${due.today - due.now} später heute fällige ${MODE_NOUN[q.mode]} vorgezogen: jetzt sind ${due.today} fällig.`);
   // The header count jumps; a flash says it was this press that moved it.
   $("today").classList.remove("flash");
   void $("today").offsetWidth;
   $("today").classList.add("flash");
-  if (drill) loadVerb(); else if (currentView === "practice") loadCard(); else show("practice");
+  if (q.mode === "verbs") loadVerb();
+  else if (q.mode === "adjectives") loadAdjective();
+  else if (currentView === "practice") loadCard(); else show("practice");
 });
 
 // -- practice -----------------------------------------------------------------
@@ -897,6 +920,143 @@ VERB_INPUTS.forEach((id, i) => $(id).addEventListener("keydown", (ev) => {
   if (i < VERB_INPUTS.length - 1) $(VERB_INPUTS[i + 1]).focus(); else checkVerb(false);
 }));
 
+// -- adjectives ---------------------------------------------------------------
+// The Komparativ/Superlativ drill (owner, 2026-12-01): an adjective and its
+// English, and the learner types the Komparativ and a Superlativ, after "am"
+// or after "der" by turns. Built as the verb drill is: the same scheduler
+// over its own deck and replay, its own allowance, the same grader.
+
+const ADJ_INPUTS = ["adj-komp", "adj-sup"];
+let currentAdj = null;
+let currentAdjForm = "am";
+let adjAnswered = false;
+let adjStartedAt = 0;
+let adjNewAllowed = false;
+let adjPanel = null;
+
+function adjSettings() {
+  return {
+    ...settings, cardsPerDay: settings.adjCardsPerDay, newPerDay: settings.adjNewPerDay,
+    newPool: 1, requestedPerDay: 0, newEvery: 0,
+  };
+}
+
+function loadAdjective() {
+  if (reloadPending) { location.reload(); return; }
+  ageQueueNote("adjectives");
+  ["adj-card", "adj-limit", "adj-empty"].forEach((id) => { $(id).hidden = true; });
+  renderToday();
+  if (!adjectives || !adjectives.units.length) {
+    $("adj-empty").textContent = "Dieses Deck hat noch keine Adjektive.";
+    $("adj-empty").hidden = false;
+    return;
+  }
+  // newPool 1: the irregular ones first and then by frequency is the order
+  // the owner chose, so the next new adjective is never drawn at random.
+  const step = practiceStep(adjectives, adjState, engine, adjSettings(), now(),
+    { grantedExtra: adjExtra, newAllowed: adjNewAllowed, aheadUntil: adjAheadUntil });
+  adjPanel = step.panel;
+  if (step.panel === "target" || step.panel === "new" || step.panel === "cap") {
+    $("adj-limit-text").textContent = {
+      target: `Tagesziel für Adjektive erreicht (${step.spent}). Fällig: ${step.due}.`,
+      new: "Keine fälligen Adjektive mehr. Neue anfangen?",
+      cap: `Neue Adjektive für heute: ${step.started} von ${step.cap}. Nichts ist fällig. Trotzdem neue anfangen?`,
+    }[step.panel];
+    $("btn-adj-more").textContent = step.panel === "target" ? "Trotzdem weiter" : "Neue Adjektive";
+    $("adj-limit").hidden = false;
+    return;
+  }
+  if (step.panel === "empty") {
+    $("adj-empty").textContent = "Keine Adjektive fällig und keine neuen.";
+    $("adj-empty").hidden = false;
+    return;
+  }
+  currentAdj = step.unit;
+  currentAdjForm = superlativeForm(currentAdj, adjState);
+  adjAnswered = false;
+  adjStartedAt = performance.now();
+  $("adj-word").textContent = currentAdj.adjective;
+  $("adj-gloss").textContent = currentAdj.gloss_en;
+  $("adj-sup-lead").textContent = currentAdjForm;
+  for (const id of ADJ_INPUTS) {
+    const inp = $(id);
+    inp.value = "";
+    inp.readOnly = false;
+    inp.className = "gap";
+  }
+  $("adj-feedback").hidden = true;
+  ["btn-adj-check", "btn-adj-reveal"].forEach((id) => { $(id).hidden = false; });
+  ["btn-adj-known", "btn-adj-next"].forEach((id) => { $(id).hidden = true; });
+  $("adj-card").hidden = false;
+  $("adj-komp").focus();
+}
+
+async function checkAdjective(reveal = false) {
+  if (!currentAdj || adjAnswered) return;
+  adjAnswered = true;
+  const unit = currentAdj;
+  const form = currentAdjForm;
+  const typed = reveal
+    ? { komparativ: null, superlativ: null }
+    : { komparativ: $("adj-komp").value, superlativ: $("adj-sup").value };
+  const result = gradeAdjective(unit, typed, form);
+  await record(makeReview(entries, {
+    unit_id: unit.unit_id, card_id: unit.unit_id, rating: result.rating, outcome: result.outcome,
+    answers: result.gaps.map((g) => g.typed),
+    expected: [result.gaps[0].expected, `${form} ${result.gaps[1].expected}`],
+    elapsed_ms: Math.max(0, Math.round(performance.now() - adjStartedAt)), deck_version: adjectives.manifest.deck_version,
+  }, now()));
+  result.gaps.forEach((g, i) => {
+    const inp = $(ADJ_INPUTS[i]);
+    inp.value = g.expected;
+    inp.readOnly = true;
+    inp.classList.add(g.outcome === "exact" ? "ok" : g.outcome === "typo" ? "typo" : "bad");
+  });
+  const notes = result.gaps.filter((g) => g.outcome !== "exact" && g.outcome !== "revealed").map((g) => {
+    const t = g.typed.trim().replace(/\s+/g, " ").toLowerCase();
+    return isCloseEnough(t, g.expected)
+      ? `<span class="diff">${diffHtml(t, g.expected)}</span>`
+      : escapeHtml(`${g.typed.trim() || "(leer)"} → ${g.expected}`);
+  }).join(", ");
+  const verdict = { good: "Richtig", hard: "Richtig, mit Tippfehler", again: reveal ? "Gezeigt" : "Falsch" }[result.rating];
+  const sup = unit.superlativ[0];
+  const forms = `${unit.adjective}, ${unit.komparativ.join(" / ")}, am ${sup}`
+    + (unit.attributive === false ? "" : ` · der ${sup.slice(0, -1)}`);
+  const fb = $("adj-feedback");
+  fb.className = `feedback ${result.rating}`;
+  fb.innerHTML = `<div><span class="verdict">${verdict}</span>${notes ? ": " + notes : ""}</div>`
+    + `<div class="unit">${escapeHtml(forms)}</div>`
+    + `<div class="rank muted">${PATTERN_LABEL[unit.pattern] || ""}</div>`;
+  fb.hidden = false;
+  renderToday();
+  ["btn-adj-check", "btn-adj-reveal"].forEach((id) => { $(id).hidden = true; });
+  ["btn-adj-known", "btn-adj-next"].forEach((id) => { $(id).hidden = false; });
+  $("btn-adj-next").focus();
+}
+
+async function markAdjectiveKnown() {
+  if (!currentAdj) return;
+  await record(makeMark(entries, currentAdj.unit_id, true, "practice", now()));
+  loadAdjective();
+}
+
+$("btn-adj-check").addEventListener("click", () => checkAdjective(false));
+$("btn-adj-reveal").addEventListener("click", () => checkAdjective(true));
+$("btn-adj-next").addEventListener("click", () => loadAdjective());
+$("btn-adj-known").addEventListener("click", () => markAdjectiveKnown());
+$("btn-adj-more").addEventListener("click", () => {
+  ({ grantedExtra: adjExtra, newAllowed: adjNewAllowed } = pressMore(
+    adjPanel, { grantedExtra: adjExtra, newAllowed: adjNewAllowed }, settings.extraCards,
+    budgetSpentToday(adjState, now()) - settings.adjCardsPerDay));
+  loadAdjective();
+});
+ADJ_INPUTS.forEach((id, i) => $(id).addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  if (adjAnswered) { loadAdjective(); return; }
+  if (i < ADJ_INPUTS.length - 1) $(ADJ_INPUTS[i + 1]).focus(); else checkAdjective(false);
+}));
+
 // -- units --------------------------------------------------------------------
 
 // How soon a unit is due, in the coarsest unit that is still true. Minutes
@@ -1150,6 +1310,8 @@ function loadSettingsView() {
   $("set-retention").value = settings.retention;
   $("set-verb-cards").value = settings.verbCardsPerDay;
   $("set-verb-new").value = settings.verbNewPerDay;
+  $("set-adj-cards").value = settings.adjCardsPerDay;
+  $("set-adj-new").value = settings.adjNewPerDay;
   $("set-autosync").checked = !!settings.autoSync;
   $("set-log-info").textContent = `${entries.length} Einträge im Log auf diesem Gerät.`;
 }
@@ -1164,6 +1326,8 @@ $("btn-settings-save").addEventListener("click", () => {
   settings.newEvery = Math.max(0, parseInt($("set-new-every").value, 10) || 0);
   settings.verbCardsPerDay = Math.max(1, parseInt($("set-verb-cards").value, 10) || VERB_DEFAULTS.verbCardsPerDay);
   settings.verbNewPerDay = Math.max(0, parseInt($("set-verb-new").value, 10) || 0);
+  settings.adjCardsPerDay = Math.max(1, parseInt($("set-adj-cards").value, 10) || ADJ_DEFAULTS.adjCardsPerDay);
+  settings.adjNewPerDay = Math.max(0, parseInt($("set-adj-new").value, 10) || 0);
   const ret = parseFloat($("set-retention").value);
   settings.retention = Number.isFinite(ret) ? Math.min(0.97, Math.max(0.8, ret)) : DEFAULT_SETTINGS.retention;
   engine = createEngine({ retention: settings.retention });
@@ -1246,6 +1410,12 @@ async function boot() {
   // so on the Verben screen.
   loadVerbs(baseDeck.manifest, "./data/deck")
     .then((index) => { verbs = index ? verbDeck(index, baseDeck.manifest.verbs_version || "") : null; })
+    .catch(() => {});
+  loadAdjectives(baseDeck.manifest, "./data/deck")
+    .then((index) => {
+      adjectives = index ? adjectiveDeck(index, baseDeck.manifest.adjectives_version || "") : null;
+      if (currentView === "adjectives") loadAdjective();
+    })
     .catch(() => {});
   try { localStorage.setItem("phrasen.deckVersion", deck.manifest.deck_version); } catch (e) { /* ignore */ }
   refresh();

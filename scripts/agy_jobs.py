@@ -31,6 +31,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from src.contracts import (
+    AdjectiveFormsRecord,
     ContextRecord,
     ContextRequest,
     ContextResponse,
@@ -39,6 +40,7 @@ from src.contracts import (
     UnitGlossRecord,
     VerbFormsRecord,
 )
+from src.phrases import adjective_forms as adjective_forms_module
 from src.phrases import carrier_validation
 from src.phrases import contexts as contexts_module
 from src.phrases import unit_glosses as glosses_module
@@ -58,7 +60,10 @@ from scripts.build_translations import (
 
 AGY = Path.home() / "AppData" / "Local" / "agy" / "bin" / "agy.exe"
 DEFAULT_BUILD_DIR = Path("data/phrases/build")
-DEFAULT_MODEL = "gemini-3.8-flash-medium"
+# agy dropped "gemini-3.8-flash-medium" by 2026-12-01 and answers an unknown
+# id with an empty response, which every job reads as "no output". Check
+# `agy models` when a job produces nothing twice.
+DEFAULT_MODEL = "gemini-4-neon-medium"
 CONTEXT_MODEL_LABEL = "agy:" + DEFAULT_MODEL
 
 
@@ -623,6 +628,124 @@ def job_verb_forms(args: argparse.Namespace) -> int:
     return 0
 
 
+# -- adjective forms -----------------------------------------------------------
+
+ADJECTIVE_FORMS_PROMPT = (
+    "Use exactly two tools: read the file {inp}, then write the file {out}. Do not run shell "
+    "commands and do not read any other file. {inp} holds one JSON object per line: id (a "
+    "German adjective or adverb in its base form). For each line give the Komparativ and the "
+    "Superlativ as it stands after 'am', without the 'am' ('schnell': 'schneller', "
+    "'schnellsten'; 'gut': 'besser', 'besten'). Write real umlaut letters where the form "
+    "has one: 'alt' gives a-umlaut-lter and a-umlaut-ltesten, never 'ae'. Rules: spelling "
+    "after the 1996 reform; give a second form only where both are standard, the usual one "
+    "first (for 'gesund' the umlaut form, then 'gesunder'); en is the "
+    "English a dictionary gives for the base form, at most three renderings joined with "
+    "' / ', with no German in it at all, because the learner sees it before answering. If "
+    "id has no degrees in ordinary use (a colour like 'lila', a nationality like 'deutsch', "
+    "an absolute like 'tot' or 'schwanger', a word like 'wirklich' or 'eigentlich' that is "
+    "not compared) or is not a German adjective or adverb, set skip to true. Write {out} as "
+    'JSON lines with exactly these fields: {{"id": "...", "en": "...", "komparativ": '
+    '["..."], "superlativ": ["..."], "skip": false}}, one line per input line, nothing '
+    "else. Then reply with only the number of lines written."
+)
+
+
+def adjective_forms_record(
+    row: dict[str, object], adjective: str, unit: PhraseUnit | None, model: str
+) -> AdjectiveFormsRecord:
+    """One agent row as a record, accepted or with the reason it is not."""
+    gloss = str(row.get("en") or "").strip() or None
+    superlativ = [s.removeprefix("am ").strip() for s in _string_list(row.get("superlativ"))]
+    record = AdjectiveFormsRecord(
+        adjective=adjective,
+        gloss_en=gloss,
+        komparativ=_string_list(row.get("komparativ")),
+        superlativ=superlativ,
+        accepted=True,
+        model=model,
+        generated_at=datetime.now(UTC),
+    )
+    reason = "not_gradable" if row.get("skip") is True else None
+    reason = reason or adjective_forms_module.check_record(record)
+    if reason is None and gloss:
+        leak = adjective_forms_module.answer_in_gloss(record)
+        if leak is None and unit is not None:
+            leak = glosses_module.german_leak(gloss, unit)
+        reason = f"gloss_leaks:{leak}" if leak else None
+    if reason is not None:
+        record = record.model_copy(update={"accepted": False, "reject_reason": reason})
+    return record
+
+
+def job_adjective_forms(args: argparse.Namespace) -> int:
+    """The Komparativ and Superlativ of the drill's adjectives. Every row is
+    checked by ``src/phrases/adjective_forms.py`` before it is stored as
+    accepted; at the end the forms the dictionary does not know are listed
+    for a reader."""
+    units = [
+        u
+        for u in _read_models(args.build_dir / "units.jsonl", PhraseUnit)
+        if isinstance(u, PhraseUnit)
+    ]
+    existing = adjective_forms_module.load_records(args.adjective_forms)
+    todo = [a for a in adjective_forms_module.drill_adjectives(units) if a[0] not in existing][
+        : args.limit or None
+    ]
+    print(f"adjective-forms: {len(existing)} stored, {len(todo)} to draft")
+    produced: dict[str, AdjectiveFormsRecord] = {}
+    failures = 0
+    try:
+        for start in range(0, len(todo), args.batch_size):
+            batch = todo[start : start + args.batch_size]
+            workspace = Path(tempfile.mkdtemp(prefix="agy_adjforms_"))
+            (workspace / "input.jsonl").write_text(
+                "".join(json.dumps({"id": a}, ensure_ascii=False) + "\n" for a, _ in batch),
+                encoding="utf-8",
+            )
+            prompt = ADJECTIVE_FORMS_PROMPT.format(inp="input.jsonl", out="output.jsonl")
+            result = run_agent(workspace, prompt, model=args.model, timeout=args.timeout)
+            rows = read_jsonl(workspace / "output.jsonl")
+            if not rows:
+                failures += 1
+                print(f"  batch at {start}: no output ({result.status}); {failures} failure(s)")
+                if failures >= args.max_failures:
+                    print("adjective-forms: stopping, the agent produced nothing twice")
+                    break
+                continue
+            by_id = dict(batch)
+            rejected: dict[str, int] = {}
+            for row in rows:
+                adjective = str(row.get("id", ""))
+                if adjective not in by_id:
+                    rejected["unknown_id"] = rejected.get("unknown_id", 0) + 1
+                    continue
+                record = adjective_forms_record(row, adjective, by_id[adjective], args.model)
+                produced[adjective] = record
+                if not record.accepted:
+                    key = str(record.reject_reason).split(":")[0]
+                    rejected[key] = rejected.get(key, 0) + 1
+            print(f"  batch at {start}: {len(rows)} row(s), rejected {rejected}")
+            adjective_forms_module.save_records(
+                {**existing, **produced}.values(), args.adjective_forms
+            )
+    finally:
+        if produced:
+            adjective_forms_module.save_records(
+                {**existing, **produced}.values(), args.adjective_forms
+            )
+    dictionary = carrier_validation._load_dictionary() or frozenset()  # noqa: SLF001
+    doubt = {
+        a: d
+        for a, r in sorted({**existing, **produced}.items())
+        if r.accepted and (d := adjective_forms_module.doubtful(r, dictionary))
+    }
+    print(f"adjective-forms: {len(produced)} new record(s) -> {args.adjective_forms}")
+    print(f"adjective-forms: {len(doubt)} with a form the dictionary does not know")
+    for adjective, forms in doubt.items():
+        print(f"  {adjective}: {', '.join(forms)}")
+    return 0
+
+
 # -- written carriers ----------------------------------------------------------
 
 WRITE_CARDS_PROMPT = (
@@ -962,6 +1085,18 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--max-failures", type=int, default=2)
     f.add_argument("--slice", default="", help="i/n: this agent's share of the verbs")
     f.add_argument("--skip-done-in", type=Path, default=None, help="a store whose verbs are done")
+    k = sub.add_parser("adjective-forms")
+    k.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR)
+    k.add_argument(
+        "--adjective-forms",
+        type=Path,
+        default=adjective_forms_module.DEFAULT_ADJECTIVE_FORMS_PATH,
+    )
+    k.add_argument("--model", default=DEFAULT_MODEL)
+    k.add_argument("--timeout", default="15m")
+    k.add_argument("--batch-size", type=int, default=100)
+    k.add_argument("--max-failures", type=int, default=2)
+    k.add_argument("--limit", type=int, default=0, help="draft at most this many (0: all)")
     args = parser.parse_args(argv)
     if not AGY.exists():
         print(f"agy not found at {AGY}")
@@ -972,6 +1107,7 @@ def main(argv: list[str] | None = None) -> int:
         "unit-glosses": job_unit_glosses,
         "write-cards": job_write_cards,
         "verb-forms": job_verb_forms,
+        "adjective-forms": job_adjective_forms,
     }
     return jobs[args.job](args)
 

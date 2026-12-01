@@ -458,6 +458,26 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   one, and the phrase was taught nowhere. Worth checking whether other
   exclusions shadow a curated key the same way.
 
+- **An adjective drill, 2026-12-01** (log: a third unit prefix, `kp:`;
+  deck: `adjectives.json` and three defaulted manifest fields, additive).
+  No sentence card ever asked a Komparativ or Superlativ: the miner drops
+  every non-positive adjective (`_word_of`, `Degree != Pos`). The owner
+  wanted them as a tab of their own like Verben rather than inside the
+  sentence deck. The "Adjektive" screen gives the adjective and its English
+  and asks the Komparativ and a Superlativ, after "am" and after "der" by
+  turns (his choice; counted in the unit's reviews, so a reload keeps it);
+  the adverbs bald, oft and gern always after "am". Order, his choice: gut,
+  viel, gern, groß, hoch, nah, bald, oft, then the deck's adjectives by
+  rank, never drawn at random. 20 a day, 5 new, its own replay and budget.
+  A vowel slip is wrong, not a typo, as in the verb drill, so "alter" for
+  "älter" fails. Forms drafted by agy and checked in
+  `src/phrases/adjective_forms.py`; see `docs/phrase-deck.md`. A client
+  older than 3b.39 replays `kp:` reviews as deck units it does not have;
+  both devices take the new version on their next load. agy had dropped
+  both models the scripts named (`gemini-4-argon-high`,
+  `gemini-3.8-flash-medium`); the defaults are now `gemini-4-neon-high` for
+  the review and `gemini-4-neon-medium` for the jobs.
+
 - **Units failed eight times are set aside, 2026-11-22** (log format:
   one new mark source, additive). The owner's log to 11-20: he answered
   85 to 97% of due reviews right, the scheduler's 90% target, but new units
