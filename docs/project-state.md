@@ -764,6 +764,14 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
     from the wanted file now, so December's run does them first (about a
     fifth of the month). The 549 that belong to units ranked up to 4000
     were translated by agy the same day.
+  - **Checked 2026-12-01: it worked.** The December run's pass 0 read
+    3,720 wanted sentences, 3,715 of them from corpora the job does not
+    read, and afterwards every one of the 3,730 lines in
+    `wanted_carriers.txt` (built 11-22) had an Azure or Gemini gloss. The
+    run translated 36,000 sentences (32,283 first glosses), Azure closed
+    the month at 2,405,563 counted characters, one batch of 100 failed on a
+    Gemini 503 with nothing spent, and 161,332 sentences are still
+    untrusted, about four more months.
 
   The `still untrusted` figure differs between runs of one month: a run
   with budget filters unusable sentences out first (193,587 on 11-01), a
