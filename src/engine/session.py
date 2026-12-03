@@ -334,6 +334,45 @@ def introduction_order(deck: Deck, state: LearnerState | None = None) -> list[Ph
     )
 
 
+def draw_weights(pool: list[PhraseUnit], state: LearnerState | None) -> list[int]:
+    """The draw's weights over the new-unit pool, as whole numbers.
+
+    A requested unit (added from the page or listed in ``requested.yaml``)
+    weighs pool / requested, an ordinary one 1; both are scaled by the
+    requested count so they stay whole. The fewer requested units are left,
+    the more each weighs: 35 in a pool of 50 weigh 1.4 each (77% that the
+    next new unit is one, against 70% by count), 5 weigh 10 each (53%
+    against 10%), so the last few are not left behind ordinary words for
+    weeks. The order stays random, and ordinary units still come about half
+    the time (owner, 2026-12-03). Matches ``drawWeights`` in
+    ``web/lib/session.js``.
+    """
+    added = set(state.requested) if state else set()
+
+    def is_requested(u: PhraseUnit) -> bool:
+        return u.unit_id in added or u.requested_order is not None
+
+    requested = sum(1 for u in pool if is_requested(u))
+    if requested in (0, len(pool)):
+        return [1] * len(pool)
+    return [len(pool) if is_requested(u) else requested for u in pool]
+
+
+def _draw_by_weight(
+    pool: list[PhraseUnit], weights: list[int], choose: Callable[[int], int] | None
+) -> PhraseUnit:
+    """``choose(total)`` gives a ticket in ``range(total)``; the ticket's unit
+    is the one whose share holds it. The default ticket 0 is the first unit,
+    so a replay stays deterministic."""
+    total = sum(weights)
+    ticket = (choose(total) if choose else 0) % total
+    for unit, weight in zip(pool, weights, strict=True):
+        if ticket < weight:
+            return unit
+        ticket -= weight
+    return pool[-1]
+
+
 def _not_last(units: list[PhraseUnit], last: str | None) -> list[PhraseUnit]:
     """Never the unit just shown when anything else is available."""
     others = [u for u in units if u.unit_id != last]
@@ -435,11 +474,12 @@ def next_unit(
     never shows one unit twice in a row, and no unit is asked more than
     ``max_asks_per_session`` times in a sitting.
 
-    The new unit is drawn from the next ``settings.new_pool`` by rank:
-    ``choose(n)`` picks an index in ``range(n)`` and the clients pass a
-    random one, so two sessions do not introduce the same units in the same
-    order. The default picks the first, which keeps the order deterministic
-    for the tests and for anyone replaying a build."""
+    The new unit is drawn from the next ``settings.new_pool`` by rank,
+    requested units weighted (``draw_weights``): ``choose(n)`` picks a
+    ticket in ``range(n)`` and the clients pass a random one, so two
+    sessions do not introduce the same units in the same order. The default
+    picks the first, which keeps the order deterministic for the tests and
+    for anyone replaying a build."""
     last = state.last_unit
     asks = asks_this_session(state, settings, now)
     recent = recently_shown(state, settings, now)
@@ -489,7 +529,7 @@ def next_unit(
                 pool.append(unit)
                 if len(pool) >= max(settings.new_pool, 1):
                     break
-        return pool[(choose(len(pool)) if choose else 0) % len(pool)] if pool else None
+        return _draw_by_weight(pool, draw_weights(pool, state), choose) if pool else None
 
     within_budget = over_limit or budget_left(state, settings, now) > 0
     under_cap = settings.new_per_day is None or (

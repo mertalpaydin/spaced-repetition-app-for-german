@@ -8,7 +8,7 @@ import { createEngine } from "../../web/lib/engine.js";
 import { gradeCard } from "../../web/lib/grader.js";
 import { deriveState, entryKey, makeCorrection, makeIssue, makeRequest, makeReset, mergeEntries, parseJsonl, toJsonl } from "../../web/lib/log.js";
 import { reserveLetter, withAdded } from "../../web/lib/deck.js";
-import { DEFAULT_SETTINGS, LEECH_FAILS, POSTPONE_STEP, shouldSetAside, asksThisSession, budgetLeft, budgetSpentToday, computeStats, dueCounts, dueUnits, eligiblePendingUnits, introductionOrder, isPostponed, newUnitTurn, nextUnit, pickCard, practiceStep, pressMore, recentlyShown, requestedToIntroduce, reviewsToday, sessionStart, stabilityBand, unitsByStage, untriagedUnits } from "../../web/lib/session.js";
+import { DEFAULT_SETTINGS, LEECH_FAILS, POSTPONE_STEP, shouldSetAside, asksThisSession, budgetLeft, budgetSpentToday, computeStats, drawWeights, dueCounts, dueUnits, eligiblePendingUnits, introductionOrder, isPostponed, newUnitTurn, nextUnit, pickCard, practiceStep, pressMore, recentlyShown, requestedToIntroduce, reviewsToday, sessionStart, stabilityBand, unitsByStage, untriagedUnits } from "../../web/lib/session.js";
 
 const T0 = "2026-09-01T08:00:00Z";
 const unit_ = (unit_id, rank, display_de, extra = {}) => ({ unit_id, kind: "verb_prep", display_de, rank, trivial: false, gloss_en: null, also_accepted: [], ...extra });
@@ -99,6 +99,28 @@ test("a new unit is drawn from the next pool by rank", () => {
   assert.equal(nextUnit(d, state, engine, DEFAULT_SETTINGS, T0, { choose: () => 1 }).unit_id, "cn:trotzdem");
   const tight = { ...DEFAULT_SETTINGS, newPool: 1 };
   assert.equal(nextUnit(d, state, engine, tight, T0, { choose: () => 1 }).unit_id, "vp:warten_auf");
+});
+
+test("requested units weigh more in the draw the fewer are left", () => {
+  // Owner, 2026-12-03: a small lead for his words while many are left, a
+  // large one for the last few. Matches the Python suite.
+  const pool = (r, n) => Array.from({ length: n }, (_, i) => ({ unit_id: `cn:u${i}`, requested_order: i < r ? i : null }));
+  const share = (r, n) => { const w = drawWeights(pool(r, n), null); return w.slice(0, r).reduce((a, b) => a + b, 0) / w.reduce((a, b) => a + b, 0); };
+  assert.ok(Math.abs(share(35, 50) - 1750 / 2275) < 1e-12); // 77%, against 70% by count
+  assert.ok(Math.abs(share(5, 50) - 250 / 475) < 1e-12); // 53%, against 10%
+  assert.deepEqual(drawWeights(pool(0, 3), null), [1, 1, 1]);
+  assert.deepEqual(drawWeights(pool(3, 3), null), [1, 1, 1]);
+  // a word added from the page counts as requested too
+  assert.deepEqual(drawWeights(pool(0, 3), { requested: ["cn:u2"] }), [1, 1, 3]);
+
+  // pool [trotzdem (requested), warten]: weights 2 and 1, three tickets
+  const d = deck(); d.byId["cn:trotzdem"].requested_order = 0;
+  const engine = createEngine(); const state = deriveState([], engine);
+  const seen = [];
+  const at = (t) => nextUnit(d, state, engine, DEFAULT_SETTINGS, T0, { choose: (n) => { seen.push(n); return t; } }).unit_id;
+  assert.equal(at(1), "cn:trotzdem");
+  assert.deepEqual(seen, [3]);
+  assert.equal(at(2), "vp:warten_auf");
 });
 
 test("a reset puts the counters back to zero", () => {

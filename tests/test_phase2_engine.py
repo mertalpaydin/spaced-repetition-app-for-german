@@ -1,5 +1,6 @@
 """Phase 2: the review log, grading, the scheduler and the terminal client."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from src.engine.session import (
     asks_this_session,
     budget_left,
     budget_spent_today,
+    draw_weights,
     due_units,
     eligible_pending_units,
     introduction_order,
@@ -885,6 +887,59 @@ def test_a_new_unit_is_drawn_from_the_next_pool_by_rank() -> None:
     # the pool bounds the choice: with a pool of one only the next by rank
     tight = Settings(new_pool=1)
     assert next_unit(deck, state, engine, tight, T0, choose=lambda n: 1).unit_id == "vp:warten_auf"
+
+
+def test_draw_weights_requested_units_weigh_more_the_fewer_are_left() -> None:
+    """Owner, 2026-12-03: a small lead for his words while many are left, a
+    large one for the last few, which a draw by count left behind ordinary
+    words for weeks."""
+
+    def pool(requested: int, size: int) -> list[PhraseUnit]:
+        return [
+            _unit(f"cn:u{i}", i + 1, f"u{i}").model_copy(
+                update={"requested_order": i if i < requested else None}
+            )
+            for i in range(size)
+        ]
+
+    def share(requested: int, size: int) -> float:
+        weights = draw_weights(pool(requested, size), None)
+        return sum(weights[:requested]) / sum(weights)
+
+    assert share(35, 50) == pytest.approx(1750 / 2275)  # 77%, against 70% by count
+    assert share(5, 50) == pytest.approx(250 / 475)  # 53%, against 10%
+    assert draw_weights(pool(0, 3), None) == [1, 1, 1]
+    assert draw_weights(pool(3, 3), None) == [1, 1, 1]
+    # a word added from the page counts as requested too
+    state = derive_state([], FSRSEngine())
+    state.requested.append("cn:u2")
+    assert draw_weights(pool(0, 3), state) == [1, 1, 3]
+
+
+def test_next_unit_draws_a_new_unit_by_weight() -> None:
+    base = _deck()
+    units = [
+        u.model_copy(update={"requested_order": 0}) if u.unit_id == "cn:trotzdem" else u
+        for u in base.units
+    ]
+    deck = Deck(manifest=base.manifest, units=units, cards_by_unit=base.cards_by_unit)
+    engine = FSRSEngine()
+    state = derive_state([], engine)
+    seen: list[int] = []
+
+    def ticket(t: int) -> Callable[[int], int]:
+        def choose(n: int) -> int:
+            seen.append(n)
+            return t
+
+        return choose
+
+    # pool [trotzdem (requested), warten]: weights 2 and 1, three tickets
+    chosen = next_unit(deck, state, engine, Settings(), T0, choose=ticket(1))
+    assert chosen is not None and chosen.unit_id == "cn:trotzdem"
+    assert seen == [3]
+    chosen = next_unit(deck, state, engine, Settings(), T0, choose=ticket(2))
+    assert chosen is not None and chosen.unit_id == "vp:warten_auf"
 
 
 # -- sessions instead of minutes (owner, 2026-09-22) ---------------------------

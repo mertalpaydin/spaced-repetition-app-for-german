@@ -182,14 +182,44 @@ export function introductionOrder(deck, state = null) {
   });
 }
 
+// The draw's weights over the new-unit pool, as whole numbers. A requested
+// unit (added from the page or listed in requested.yaml) weighs
+// pool / requested, an ordinary one 1; both are scaled by the requested
+// count so they stay whole. The fewer requested units are left, the more
+// each weighs: 35 in a pool of 50 weigh 1.4 each (77% that the next new
+// unit is one, against 70% by count), 5 weigh 10 each (53% against 10%),
+// so the last few are not left behind ordinary words for weeks. The order
+// stays random, and ordinary units still come about half the time (owner,
+// 2026-12-03). Matches draw_weights in src/engine/session.py.
+export function drawWeights(pool, state) {
+  const added = new Set(state?.requested || []);
+  const isRequested = (u) => added.has(u.unit_id) || (u.requested_order ?? null) !== null;
+  const requested = pool.filter(isRequested).length;
+  if (requested === 0 || requested === pool.length) return pool.map(() => 1);
+  return pool.map((u) => (isRequested(u) ? pool.length : requested));
+}
+
+// Pick from `pool` by `weights`: `choose(total)` gives a ticket in
+// [0, total), and the ticket's unit is the one whose share holds it. The
+// default ticket 0 is the first unit, so a replay stays deterministic.
+function drawByWeight(pool, weights, choose) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let ticket = (choose ? choose(total) : 0) % total;
+  for (let i = 0; i < pool.length; i++) {
+    if (ticket < weights[i]) return pool[i];
+    ticket -= weights[i];
+  }
+  return pool[pool.length - 1];
+}
+
 function notLast(units, last) {
   const others = units.filter((u) => u.unit_id !== last);
   return others.length ? others : units;
 }
 
-// `choose(n)` picks an index in [0, n) among the new units on offer; the
-// page passes a random one. The default picks the first, so a replay and
-// the tests stay deterministic.
+// `choose(n)` picks a ticket in [0, n) of the weighted draw among the new
+// units on offer (drawWeights); the page passes a random one. The default
+// picks the first, so a replay and the tests stay deterministic.
 // Units answered within the last relearnSpacing reviews of this sitting.
 // Nothing is offered again until that many other units have gone by, in ANY
 // tier. The spacing used to live in eligiblePendingUnits alone, so a unit
@@ -285,7 +315,7 @@ export function nextUnit(deck, state, engine, settings, now, { overLimit = false
         if (pool.length >= Math.max(settings.newPool || 1, 1)) break;
       }
     }
-    return pool.length ? pool[(choose ? choose(pool.length) : 0) % pool.length] : null;
+    return pool.length ? drawByWeight(pool, drawWeights(pool, state), choose) : null;
   };
   const withinBudget = overLimit || budgetLeft(state, settings, now) > 0;
   const underCap = settings.newPerDay === null || newUnitsStartedToday(state, now) < settings.newPerDay;
