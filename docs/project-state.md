@@ -472,8 +472,10 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   Anweisung, Lücke, entsprechen, leihen, Unterscheidung, Leistung,
   Gelegenheit, and "im Vergleich zu" (a new idiom, with "zum" and "zur").
   "Vertreten" (11-11) and "entfernen" were already there. "Bei
-  gelegebheit" waits for the owner to confirm "bei Gelegenheit" (the
-  unit `id:bei_gelegenheit` exists). Unterscheidung had 162 corpus
+  gelegebheit" is "bei Gelegenheit", he confirmed; its unit existed, and
+  rounds req1203d to req1203g read its cards (six dropped: two senses it
+  does not have, an English that leaves it out, a near-duplicate, an
+  infinitive note, a double entendre; agy glossed the six replacements). Unterscheidung had 162 corpus
   sentences and three with English; `--stage requests` found them and agy
   glossed 30 short ones, with 30 Tatoeba sentences for "im Vergleich zu",
   whose Tatoeba English is never shown. Rounds req1203 to req1203c read
@@ -481,6 +483,18 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   All twelve have six read cards with English and a unit gloss. The cache
   under `build/cache/` was rebuilt (26 min), since `src/contracts.py`
   changed with the adjective drill.
+
+  **Requested words weigh more in the new-unit draw**, the same day. A
+  new unit is drawn at random from the next 50 by introduction order, and
+  the requested ones sit at the front of it, but a draw by count gave
+  each the same chance as an ordinary word: with 27 left, half arrived in
+  a week and the last few took about five weeks more (some 195 draws in
+  all, at 5 a day). The owner asked for a lead that grows as fewer are left.
+  `draw_weights` / `drawWeights`: each requested unit weighs pool /
+  requested, so 35 in a pool of 50 weigh 1.4 each (77% that the next new
+  unit is one, against 70%) and 5 weigh 10 each (53% against 10%). Twenty
+  seven now take about 46 draws, nine days. The order stays random and
+  ordinary units still come about half the time. App 3b.41.
 
 - **An adjective drill, 2026-12-01** (log: a third unit prefix, `kp:`;
   deck: `adjectives.json` and three defaulted manifest fields, additive).

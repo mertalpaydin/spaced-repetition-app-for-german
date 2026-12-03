@@ -6432,3 +6432,13 @@
 # Review round req1203b.
 - 530e4d9d5dfb  # BAD_SENTENCE: The sentence relies on missing context and the unexplained technical acronym 'PPID'.
 # Review round req1203c.
+# Review round req1203d.
+- 6f646a7d8ecf  # DUPLICATE: Claude: the same sentence as 013452594454 with 'euch' for 'dich', and the same English.
+- 7b06bdae4a1c  # BAD_SENTENCE: Unnatural German calquing English 'on occasion' ('gelegentlich') as 'bei Gelegenheit' ('when the
+- 7f0af56a5f46  # BAD_GLOSS: The English gloss completely omits 'bei Gelegenheit', leaving the gaps unmotivated (and 'ähnliches'
+- f69d166097a0  # WRONG_UNIT: Uses the archaic prepositional construction 'bei Gelegenheit + Gen.' ('on the occasion of'), not t
+# Review round req1203e.
+- 35907751ba5a  # BAD_SENTENCE: Elliptical infinitive note fragment lacking a finite main verb, rather than a complete imperativ
+# Review round req1203f.
+- 90aae23af015  # BAD_SENTENCE: Without context for 'es', 'es jemandem besorgen' reads as a vulgar sexual double entendre rather
+# Review round req1203g.

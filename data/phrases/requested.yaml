@@ -252,7 +252,7 @@
 - {key: "widerspruch", kind: noun, note: "owner 2026-11-16, written 'Wiederspruch'"}
 # Added 2026-12-03 from the owner's list. "Vertreten" was already asked for
 # on 2026-11-11 and "Entfernen" earlier, so they keep their places.
-# "Bei gelegebheit" waits until he confirms "bei Gelegenheit".
+# "Bei gelegebheit" in it is "bei Gelegenheit", he confirmed.
 - {key: "ernennung", kind: noun, note: "owner 2026-12-03"}
 - {key: "belastung", kind: noun, note: "owner 2026-12-03"}
 - {key: "anweisung", kind: noun, note: "owner 2026-12-03"}
@@ -263,3 +263,4 @@
 - {key: "leistung", kind: noun, note: "owner 2026-12-03"}
 - {key: "gelegenheit", kind: noun, note: "owner 2026-12-03"}
 - {key: "im vergleich zu", kind: idiom, note: "owner 2026-12-03"}
+- {key: "bei gelegenheit", kind: idiom, note: "owner 2026-12-03, written 'Bei gelegebheit'"}
