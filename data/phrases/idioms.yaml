@@ -110,3 +110,8 @@
 - {key: etwas umgehen, pattern: [umgehst], max_gap: 0, unless: [mit, damit, womit, miteinander], display: "etwas umgehen (umgéhen)", cefr: B2, gloss_en: to avoid / to get around / to bypass}
 - {key: etwas umgehen, pattern: [umgangen], max_gap: 0, display: "etwas umgehen (umgéhen)", cefr: B2, gloss_en: to avoid / to get around / to bypass}
 - {key: etwas umgehen, pattern: [umgehen], max_gap: 0, unless: [mit, damit, womit, miteinander], display: "etwas umgehen (umgéhen)", cefr: B2, gloss_en: to avoid / to get around / to bypass}
+# 2026-12-03, owner: "im Vergleich zu". The contracted forms are the common
+# ones ("im Vergleich zum Vorjahr"), so each is a pattern of its own.
+- {key: im vergleich zu, pattern: [im, vergleich, zu], max_gap: 0, display: "im Vergleich zu + Dat", cefr: B1, gloss_en: compared to / in comparison with}
+- {key: im vergleich zu, pattern: [im, vergleich, zum], max_gap: 0, display: "im Vergleich zu + Dat", cefr: B1, gloss_en: compared to / in comparison with}
+- {key: im vergleich zu, pattern: [im, vergleich, zur], max_gap: 0, display: "im Vergleich zu + Dat", cefr: B1, gloss_en: compared to / in comparison with}

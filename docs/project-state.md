@@ -395,7 +395,8 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   in the new-unit tier behind every due and relearning card, so with a
   hundred due it would not have appeared for days even had it survived.
   `requested_to_introduce` now puts it ahead of the due queue,
-  `requested_per_day` (5) at a time.
+  `requested_per_day` (5) at a time. (Since 2026-12-03 behind a failed
+  card's repeat; see below.)
 
 - **Every adverb in the deck was unteachable (found 2026-10-07).** Not one
   of the 430 adverb units had a single card: "einmal", "oft", "fast",
@@ -457,6 +458,29 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   fixing a citation form, it was deleting the good unit along with the bad
   one, and the phrase was taught nowhere. Worth checking whether other
   exclusions shadow a curated key the same way.
+
+- **Added words wait behind a failed card's repeat, 2026-12-03** (no
+  format changes). A word added from the page jumped every tier, the
+  repeat of a card failed five cards ago included; the owner asked that
+  his added words not come before those repeats. `next_unit` /
+  `nextUnit` now ask the pending repeat first, then the added word, then
+  the due queue. While a repeat waits out its spacing the added word may
+  still be shown. Words from `requested.yaml` were already behind both,
+  since they arrive as new units. App 3b.40.
+
+  The same day's list, into `requested.yaml`: Ernennung, Belastung,
+  Anweisung, Lücke, entsprechen, leihen, Unterscheidung, Leistung,
+  Gelegenheit, and "im Vergleich zu" (a new idiom, with "zum" and "zur").
+  "Vertreten" (11-11) and "entfernen" were already there. "Bei
+  gelegebheit" waits for the owner to confirm "bei Gelegenheit" (the
+  unit `id:bei_gelegenheit` exists). Unterscheidung had 162 corpus
+  sentences and three with English; `--stage requests` found them and agy
+  glossed 30 short ones, with 30 Tatoeba sentences for "im Vergleich zu",
+  whose Tatoeba English is never shown. Rounds req1203 to req1203c read
+  every card not read before (45) and drop 6; Lücke and Anweisung are B1.
+  All twelve have six read cards with English and a unit gloss. The cache
+  under `build/cache/` was rebuilt (26 min), since `src/contracts.py`
+  changed with the adjective drill.
 
 - **An adjective drill, 2026-12-01** (log: a third unit prefix, `kp:`;
   deck: `adjectives.json` and three defaulted manifest fields, additive).

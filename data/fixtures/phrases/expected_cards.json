@@ -252,6 +252,15 @@
   "form_key": "adv"
  },
  {
+  "card_id": "59979dbd1fc2",
+  "unit_id": "nn:gelegenheit",
+  "sentence_de": "Ein Held lebt lange, doch Gelegenheit dazu bekommt er nur einmal.",
+  "answers": [
+   "Gelegenheit"
+  ],
+  "form_key": "Acc|Sing"
+ },
+ {
   "card_id": "5fdea2979ed1",
   "unit_id": "vb:gehen",
   "sentence_de": "Ich bin in die große Bibliothek gegangen.",
@@ -462,6 +471,15 @@
    "und"
   ],
   "form_key": "medial"
+ },
+ {
+  "card_id": "d068f6ca3b15",
+  "unit_id": "vb:leihen",
+  "sentence_de": "Können Sie mir etwas Geld leihen?",
+  "answers": [
+   "leihen"
+  ],
+  "form_key": "Inf"
  },
  {
   "card_id": "d5080a017731",

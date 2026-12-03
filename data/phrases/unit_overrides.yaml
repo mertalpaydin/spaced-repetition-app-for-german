@@ -98,6 +98,7 @@
 - {key: "antworteten auf", case: "Akk", display: "antworten auf +Akk"}
 - {key: "anweisen", display: "angewiesen (auf)", kind: "adjective", gloss_en: "dependent (on) / reliant (on)", only_kind: "adverb"}
 - {key: "anweisung folgen", cefr: "B1"}
+- {key: "anweisung", cefr: "B1"}
 - {key: "anzeigen", cefr: "B1"}
 - {key: "arbeitszimmer", display: "das Arbeitszimmer", only_kind: "noun"}
 - {key: "arm leute", display: "arme Leute"}
@@ -787,6 +788,7 @@
 - {key: "längst vergessen", kind: "expression"}
 - {key: "löffel abgeben", cefr: "B2"}
 - {key: "lücke schließen", cefr: "B2"}
+- {key: "lücke", cefr: "B1"}
 - {key: "machtwort sprechen", cefr: "B2", display: "ein Machtwort sprechen"}
 - {key: "machtwort", display: "das Machtwort", only_kind: "noun"}
 - {key: "madame", display: "die Madame", only_kind: "noun"}
