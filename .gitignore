@@ -139,6 +139,7 @@ Thumbs.db
 # run-monthly-translation.cmd; do not delete it locally).
 CLAUDE.md
 TODO.md
+handover.md
 run-monthly-translation.cmd
 run-pilot-tick.cmd
 cycle43.bundle
