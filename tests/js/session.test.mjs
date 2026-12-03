@@ -413,17 +413,39 @@ test("an added word is shown before the due queue, not after it", () => {
   const added = unit_("nn:hähnchen", 99999, "das Hähnchen", { kind: "noun" });
   const addedCard = card("h1", "nn:hähnchen", "Das Hähnchen ist fertig.", ["Hähnchen"]);
   const req = makeRequest([], { unitId: "nn:hähnchen", origin: "generated", unit: added, cards: [addedCard] }, T0);
-  // warten is overdue and would otherwise win
-  const review = { type: "review", seq: 2, ts: T0, unit_id: "vp:warten_auf", card_id: "w2", rating: "again", outcome: "wrong", answers: ["x"], expected: ["warten", "auf"], elapsed_ms: 1, deck_version: "t" };
-  const state = deriveState([req, review], engine);
+  // warten is overdue and would otherwise win. Passed twice, so it is a due
+  // unit in review, not a failed one waiting for its repeat, which goes
+  // first (test below).
+  const good = (seq, ts) => ({ type: "review", seq, ts, unit_id: "vp:warten_auf", card_id: "w2", rating: "good", outcome: "exact", answers: ["warten", "auf"], expected: ["warten", "auf"], elapsed_ms: 1, deck_version: "t" });
+  const state = deriveState([req, good(2, T0), good(3, "2026-09-01T08:11:00Z")], engine);
   const full = withAdded(d, state);
-  const later = "2026-09-03T08:00:00Z";
+  const later = "2026-09-21T08:00:00Z";
+  assert.equal(state.records["vp:warten_auf"].state, "review");
   assert.ok(dueUnits(full, state, engine, later, 0).some((u) => u.unit_id === "vp:warten_auf"));
   // Not at once: the learner looked it up a moment ago (owner, 2026-10-07).
   assert.notEqual(nextUnit(full, state, engine, DEFAULT_SETTINGS, later)?.unit_id, "nn:hähnchen");
   // Once the delay is paid in other reviews, it comes before the due queue.
   const settings = { ...DEFAULT_SETTINGS, requestedDelay: 0 };
   assert.equal(nextUnit(full, state, engine, settings, later).unit_id, "nn:hähnchen");
+});
+
+test("an added word waits behind a failed card's repeat", () => {
+  // Owner, 2026-12-03: words he added came before the repeat of a card he
+  // had just failed. The repeat comes first once its spacing is met; while
+  // it waits out the spacing, the added word may be shown.
+  const d = deck(); const engine = createEngine();
+  const added = unit_("nn:hähnchen", 99999, "das Hähnchen", { kind: "noun" });
+  const addedCard = card("h1", "nn:hähnchen", "Das Hähnchen ist fertig.", ["Hähnchen"]);
+  const entries = [makeRequest([], { unitId: "nn:hähnchen", origin: "generated", unit: added, cards: [addedCard] }, T0)];
+  const settings = { ...DEFAULT_SETTINGS, requestedDelay: 0, relearnSpacing: 3 };
+  entries.push(rev(2, "2026-09-01T08:01:00Z", "vp:warten_auf", "again"));
+  let state = deriveState(entries, engine);
+  const full = withAdded(d, state);
+  assert.equal(nextUnit(full, state, engine, settings, "2026-09-01T08:01:30Z").unit_id, "nn:hähnchen");
+
+  for (let i = 3; i <= 5; i++) entries.push(rev(i, `2026-09-01T08:0${i - 1}:00Z`, "cn:trotzdem", "good"));
+  state = deriveState(entries, engine);
+  assert.equal(nextUnit(full, state, engine, settings, "2026-09-01T08:05:00Z").unit_id, "vp:warten_auf");
 });
 
 test("adding many words at once does not cost the day's reviews", () => {

@@ -1505,27 +1505,34 @@ def test_an_added_word_is_offered_before_the_due_queue(tmp_path: Path) -> None:
     """The owner added words and never saw one: with a hundred cards due the
     new-unit tier is days away, so the button's promise was false."""
     deck = _deck()
-    log = ReviewLog(tmp_path / "log.jsonl", now=lambda: T0)
+    clock = [T0]
+    log = ReviewLog(tmp_path / "log.jsonl", now=lambda: clock[0])
     unit = _added_unit()
     log.record_request(
         unit_id=unit.unit_id, origin="generated", unit=unit, cards=[_added_card(unit)]
     )
-    log.record_review(
-        unit_id="vp:warten_auf",
-        card_id="w20000000000",
-        rating="again",
-        outcome="wrong",
-        answers=["x"],
-        expected=["warten", "auf"],
-        elapsed_ms=1,
-        deck_version="t",
-    )
+    # warten is passed twice, so it is in review and due weeks later: a due
+    # unit, not a failed one waiting for its repeat, which goes first (test
+    # below).
+    for minute in (0, 11):
+        clock[0] = T0 + timedelta(minutes=minute)
+        log.record_review(
+            unit_id="vp:warten_auf",
+            card_id="w20000000000",
+            rating="good",
+            outcome="exact",
+            answers=["warten", "auf"],
+            expected=["warten", "auf"],
+            elapsed_ms=1,
+            deck_version="t",
+        )
     engine = FSRSEngine()
     state = derive_state(read_entries(tmp_path / "log.jsonl"), engine)
     full = deck.with_added(state)
-    later = T0 + timedelta(days=2)
+    later = T0 + timedelta(days=20)
     settings = Settings()
 
+    assert state.records["vp:warten_auf"].state == "review"
     assert any(
         u.unit_id == "vp:warten_auf" for u in due_units(full, state, engine, later, timedelta(0))
     )
@@ -1541,6 +1548,48 @@ def test_an_added_word_is_offered_before_the_due_queue(tmp_path: Path) -> None:
         state.review_order.append(f"other:{index}")
     chosen = next_unit(full, state, engine, settings, later)
     assert chosen is not None and chosen.unit_id == unit.unit_id
+
+
+def test_an_added_word_waits_behind_a_failed_cards_repeat(tmp_path: Path) -> None:
+    """Owner, 2026-12-03: words he added came before the repeat of a card he
+    had just failed. The repeat comes first once its spacing is met; while it
+    waits out the spacing, the added word may be shown."""
+    deck = _deck()
+    clock = [T0]
+    log = ReviewLog(tmp_path / "log.jsonl", now=lambda: clock[0])
+    unit = _added_unit()
+    log.record_request(
+        unit_id=unit.unit_id, origin="generated", unit=unit, cards=[_added_card(unit)]
+    )
+
+    def review(unit_id: str, card_id: str, rating: str, minute: int) -> None:
+        clock[0] = T0 + timedelta(minutes=minute)
+        log.record_review(
+            unit_id=unit_id,
+            card_id=card_id,
+            rating=rating,  # type: ignore[arg-type]
+            outcome="exact" if rating != "again" else "wrong",
+            answers=["x"],
+            expected=["x"],
+            elapsed_ms=1,
+            deck_version="t",
+        )
+
+    engine = FSRSEngine()
+    settings = Settings(requested_delay=0, relearn_spacing=3)
+    review("vp:warten_auf", "w20000000000", "again", 1)
+    state = derive_state(read_entries(tmp_path / "log.jsonl"), engine)
+    full = deck.with_added(state)
+    # Just failed: warten waits out its spacing, and the added word may go.
+    chosen = next_unit(full, state, engine, settings, T0 + timedelta(minutes=1, seconds=30))
+    assert chosen is not None and chosen.unit_id == unit.unit_id
+
+    for minute in (2, 3, 4):
+        review("cn:trotzdem", "t20000000000", "good", minute)
+    state = derive_state(read_entries(tmp_path / "log.jsonl"), engine)
+    # Spacing met: the repeat comes before the added word.
+    chosen = next_unit(full, state, engine, settings, T0 + timedelta(minutes=5))
+    assert chosen is not None and chosen.unit_id == "vp:warten_auf"
 
 
 def test_adding_many_words_does_not_cost_the_days_reviews(tmp_path: Path) -> None:

@@ -220,7 +220,7 @@ export function asksThisSession(state, settings, now) {
 }
 
 // Words the learner added from the page that have never been reviewed. They
-// jump the due queue: the learner typed the word a moment ago and the button
+// jump the due queue, though not a failed unit's repeat: the learner typed the word a moment ago and the button
 // said it would be taught next, which with a hundred cards due was false
 // (owner, 2026-10-06). Matches requested_to_introduce in session.py.
 export function requestedToIntroduce(deck, state, settings, now) {
@@ -264,15 +264,17 @@ export function nextUnit(deck, state, engine, settings, now, { overLimit = false
   const recent = recentlyShown(state, settings, now);
   const spaced = (units) => units.filter((u) => !recent.has(u.unit_id));
 
-  const wanted = notLast(notExhausted(requestedToIntroduce(deck, state, settings, now)), last);
-  if (wanted.length) return wanted[0];
   // A unit mid learning step comes back on spacing, not on the clock
   // (owner, 2026-09-22), and ahead of the due queue (2026-11-08). Behind it,
   // with many units due, a failed unit waited for the whole queue or for
   // the next day: its ten-minute FSRS step made it one more overdue unit,
   // sorted by retrievability, where a card failed a minute ago sorts last.
+  // It also comes before a word the learner added: an added word used to
+  // jump even a failed card's repeat (owner, 2026-12-03).
   const pending = spaced(notExhausted(eligiblePendingUnits(deck, state, engine, settings, now))).filter((u) => u.unit_id !== last);
   if (pending.length) return pending[0];
+  const wanted = notLast(notExhausted(requestedToIntroduce(deck, state, settings, now)), last);
+  if (wanted.length) return wanted[0];
   const horizon = aheadUntil ? Math.max(0, aheadUntil - new Date(now).getTime()) : 0;
   const newUnit = () => {
     const pool = [];

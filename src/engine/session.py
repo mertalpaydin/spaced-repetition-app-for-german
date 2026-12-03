@@ -378,7 +378,8 @@ def requested_to_introduce(
 ) -> list[PhraseUnit]:
     """Words the learner added from the page that have never been reviewed.
 
-    These jump the due queue. The learner typed the word a moment ago and
+    These jump the due queue, though not a failed unit's repeat. The learner
+    typed the word a moment ago and
     pressed a button that said it would be taught next; with a hundred cards
     due, the new-unit tier meant days of waiting, so the promise was false
     (owner, 2026-10-06). Bounded by ``requested_per_day`` so adding fifty
@@ -427,12 +428,12 @@ def next_unit(
     choose: Callable[[int], int] | None = None,
     ahead_until: datetime | None = None,
 ) -> PhraseUnit | None:
-    """A word the learner just added first, then due units, least retrievable
-    first; then a new unit while the day's budget lasts (or ``over_limit``
-    says go on); then the learn-ahead window. The unit shown last is skipped
-    when there is a choice, so a session never shows one unit twice in a row,
-    and no unit is asked more than ``max_asks_per_session`` times in a
-    sitting.
+    """A failed unit's repeat first, then a word the learner just added, then
+    due units, least retrievable first; then a new unit while the day's
+    budget lasts (or ``over_limit`` says go on); then the learn-ahead window.
+    The unit shown last is skipped when there is a choice, so a session
+    never shows one unit twice in a row, and no unit is asked more than
+    ``max_asks_per_session`` times in a sitting.
 
     The new unit is drawn from the next ``settings.new_pool`` by rank:
     ``choose(n)`` picks an index in ``range(n)`` and the clients pass a
@@ -457,10 +458,6 @@ def next_unit(
         cap = settings.max_asks_per_session
         return [u for u in units if cap <= 0 or asks.get(u.unit_id, 0) < cap]
 
-    # A word the learner added comes first, ahead even of the due queue.
-    wanted = _not_last(not_exhausted(requested_to_introduce(deck, state, settings, now)), last)
-    if wanted:
-        return wanted[0]
     # A unit mid learning step comes back on spacing, not on the clock
     # (owner, 2026-09-22), and ahead of the due queue (2026-11-08). Behind it,
     # with many units due, a failed unit waited for the whole queue or for the
@@ -473,6 +470,11 @@ def next_unit(
     ]
     if pending:
         return pending[0]
+    # A word the learner added comes next, ahead of the due queue but behind
+    # a failed card's repeat, which it used to jump (owner, 2026-12-03).
+    wanted = _not_last(not_exhausted(requested_to_introduce(deck, state, settings, now)), last)
+    if wanted:
+        return wanted[0]
     # ``ahead_until`` counts what falls due by then as due now: the page's
     # "Heute fällige jetzt" (owner, 2026-11-16). Matches aheadUntil in
     # web/lib/session.js.
