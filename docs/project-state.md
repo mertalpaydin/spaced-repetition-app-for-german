@@ -459,6 +459,17 @@ As of 2026-09-08, phase 0 (the prune) is done on branch `feat/phrase-deck`.
   one, and the phrase was taught nowhere. Worth checking whether other
   exclusions shadow a curated key the same way.
 
+- **Five requested units, 2026-12-05** (no format changes). Added to
+  `requested.yaml`: `benötigen`, `verpflichten` ("verfplichten" in his
+  message, confirmed), `erfüllen`, `verpflichten zu`, and `sich verpflichten
+  zu`. The two prepositional units were seeded in `verb_prep_seed.yaml` with
+  Dativ. `benötigen` (rank 1243) and `erfüllen` (rank 901) were already
+  reviewed; `agy_jobs.py glosses` glossed 14 carriers for `verpflichten zu`
+  and `sich verpflichten zu`. Rounds `req1205` and `req1205b` read all
+  unread cards and units and dropped 6 cards (including a mistranslation of
+  "Ansehen verpflichtet nicht zum Kauf" and a `verpflichten zu` sentence
+  under plain `verpflichten`). Deck is 16,338 units and 79,606 cards.
+
 - **Added words wait behind a failed card's repeat, 2026-12-03** (no
   format changes). A word added from the page jumped every tier, the
   repeat of a card failed five cards ago included; the owner asked that

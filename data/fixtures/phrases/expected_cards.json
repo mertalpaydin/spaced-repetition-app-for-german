@@ -518,6 +518,15 @@
   "form_key": "Acc|Sing"
  },
  {
+  "card_id": "dc35c23b6831",
+  "unit_id": "vb:benoetigen",
+  "sentence_de": "Für das Fest benötigen wir einhundertundfünfzig Kilogramm Kartoffeln.",
+  "answers": [
+   "benötigen"
+  ],
+  "form_key": "Fin|Pres|1|Plur"
+ },
+ {
   "card_id": "dcaf3315b3a2",
   "unit_id": "cn:vorher",
   "sentence_de": "Das, was du nun sagst, stimmt nicht überein mit dem, was du vorher gesagt hast.",

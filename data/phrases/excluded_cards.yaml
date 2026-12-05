@@ -6442,3 +6442,12 @@
 # Review round req1203f.
 - 90aae23af015  # BAD_SENTENCE: Without context for 'es', 'es jemandem besorgen' reads as a vulgar sexual double entendre rather
 # Review round req1203g.
+# Review round req1205.
+- 13eedf1b3c97  # WRONG_UNIT: Uses predicative 'verpflichtet sein' with 'zur' ('verpflichten zu +Dat') rather than plain verb 'v
+- 18b5324827e8  # BAD_GLOSS: Mistranslation: 'Ansehen' here means looking/viewing (window-shopping), not 'Reputation'.
+- 2005ebbed725  # BAD_SENTENCE: Missing context: 'zur Anschaffung' does not specify what is being purchased.
+- 2f277217fca9  # BAD_SENTENCE: Missing context: mid-discourse continuation starting with 'Aber' and referring to an unnamed 'ih
+- ec19980cb18b  # BAD_SENTENCE: Missing context: 'dadurch' and contrastive 'Zum Dienst selbst' rely on an unseen preceding sente
+- f5b407a1b2b0  # BAD_SENTENCE: Missing context: the masculine demonstrative 'Dieser' has no antecedent in the sentence.
+# Review round req1205b.
+# Review round req1205b.

@@ -264,3 +264,9 @@
 - {key: "gelegenheit", kind: noun, note: "owner 2026-12-03"}
 - {key: "im vergleich zu", kind: idiom, note: "owner 2026-12-03"}
 - {key: "bei gelegenheit", kind: idiom, note: "owner 2026-12-03, written 'Bei gelegebheit'"}
+# Added 2026-12-05 from the owner's list; "verfplichten" in it is "verpflichten", he confirmed.
+- {key: "benötigen", kind: verb, note: "owner 2026-12-05"}
+- {key: "verpflichten", kind: verb, note: "owner 2026-12-05, written 'verfplichten'"}
+- {key: "erfüllen", kind: verb, note: "owner 2026-12-05"}
+- {key: "verpflichten zu", kind: verb_prep, note: "owner 2026-12-05, seeded in verb_prep_seed.yaml"}
+- {key: "sich verpflichten zu", kind: reflexive_verb, note: "owner 2026-12-05, seeded in verb_prep_seed.yaml"}

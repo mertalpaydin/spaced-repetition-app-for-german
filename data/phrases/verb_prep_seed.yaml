@@ -78,3 +78,6 @@
 - {verb: verstehen, prep: von, case: Dat, cefr: B1, gloss_en: to know about (be an expert in)}
 # 2026-11-05: the A1 reflexive had no unit; the plain verb carried its display by mistake.
 - {verb: verabschieden, prep: von, case: Dat, reflexive: true, cefr: A1, gloss_en: to say goodbye to}
+# Added 2026-12-05 from the owner's list.
+- {verb: verpflichten, prep: zu, case: Dat, cefr: B2, gloss_en: to obligate to / to bind to}
+- {verb: verpflichten, prep: zu, case: Dat, reflexive: true, cefr: B2, gloss_en: to commit oneself to / to undertake to}
